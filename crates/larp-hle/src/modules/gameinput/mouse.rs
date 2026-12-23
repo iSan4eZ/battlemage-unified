@@ -3028,6 +3028,15 @@ fn map_route(wheel_only: bool, message: u32) -> MapRoute {
     MapRoute { let_go: true, to_map }
 }
 
+/// Whether the open map leaves the captured mouse as it is, the Windows cursor hidden: while a
+/// controller is what the player used last (LarpCity #4947, #1407). The mouse's use, a button, the
+/// wheel or a real move ([`PromptMotion`]), makes it the last used, and the next message lets it go.
+#[cfg(windows)]
+fn pad_keeps_mouse(route: MapRoute, captured: bool, mode: ControlsMode, last: Option<super::LastInput>) -> bool {
+    use super::LastInput::{Pad, PlayStationPad};
+    route.let_go && captured && mode != ControlsMode::Mnk && matches!(last, Some(Pad | PlayStationPad))
+}
+
 #[cfg(windows)]
 fn client_cursor(
     hwnd: windows_sys::Win32::Foundation::HWND,
@@ -3209,11 +3218,12 @@ pub fn handle_window_message(
     }
     if on_map && !menu_open {
         let route = map_route(crate::mapmouse::wheel_only(), message);
-        if route.let_go && owns_capture(target) {
+        let pad_keeps = pad_keeps_mouse(route, owns_capture(target), controls_mode(), super::last_input());
+        if route.let_go && owns_capture(target) && !pad_keeps {
             set_capture(hwnd, false);
             MAP_RELEASED.store(true, Ordering::Relaxed);
         }
-        if route.to_map && owns_window_focus(capture_hwnd(), raw_input_hwnd(), target) {
+        if route.to_map && !pad_keeps && owns_window_focus(capture_hwnd(), raw_input_hwnd(), target) {
             crate::mapmouse::on_message(hwnd, message, wparam, lparam);
             return false;
         }
@@ -4793,6 +4803,26 @@ mod tests {
             assert_eq!(map_route(false, m), MapRoute { let_go: true, to_map }, "message {m:#x}");
         }
         assert_eq!(map_route(false, wm::WM_INPUT), MapRoute { let_go: true, to_map: false });
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_open_map_leaves_the_cursor_hidden_while_a_controller_was_used_last() {
+        use super::super::LastInput::{KeyboardMouse, Pad, PlayStationPad};
+        use windows_sys::Win32::UI::WindowsAndMessaging as wm;
+        let full = map_route(false, wm::WM_MOUSEMOVE);
+        for pad in [Pad, PlayStationPad] {
+            assert!(pad_keeps_mouse(full, true, ControlsMode::Auto, Some(pad)));
+            // Not captured: nothing to keep, and the map takes the mouse's messages.
+            assert!(!pad_keeps_mouse(full, false, ControlsMode::Auto, Some(pad)));
+            // Mouse and keyboard only: the map mouse as ever.
+            assert!(!pad_keeps_mouse(full, true, ControlsMode::Mnk, Some(pad)));
+            // `LARP_MAP_MOUSE=wheel` keeps the mouse itself, and its wheel still goes to the map.
+            assert!(!pad_keeps_mouse(map_route(true, wm::WM_MOUSEWHEEL), true, ControlsMode::Auto, Some(pad)));
+        }
+        // The mouse used last, or nothing yet: let go, as before.
+        assert!(!pad_keeps_mouse(full, true, ControlsMode::Auto, Some(KeyboardMouse)));
+        assert!(!pad_keeps_mouse(full, true, ControlsMode::Auto, None));
     }
 
     /// A mouse at rest that reports zero or occasional jitter counts is not a
