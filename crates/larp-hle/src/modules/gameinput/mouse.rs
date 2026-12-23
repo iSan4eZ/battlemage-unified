@@ -3029,12 +3029,22 @@ fn map_route(wheel_only: bool, message: u32) -> MapRoute {
 }
 
 /// Whether the open map leaves the captured mouse as it is, the Windows cursor hidden: while a
-/// controller is what the player used last (LarpCity #4947, #1407). The mouse's use, a button, the
-/// wheel or a real move ([`PromptMotion`]), makes it the last used, and the next message lets it go.
+/// controller is what the player used last (LarpCity #4947, #1407). A button or the wheel
+/// ([`uses_mouse`]) lets it go at once, a real move ([`PromptMotion`]) from the next message on.
 #[cfg(windows)]
 fn pad_keeps_mouse(route: MapRoute, captured: bool, mode: ControlsMode, last: Option<super::LastInput>) -> bool {
     use super::LastInput::{Pad, PlayStationPad};
     route.let_go && captured && mode != ControlsMode::Mnk && matches!(last, Some(Pad | PlayStationPad))
+}
+
+/// Whether `message` is by itself the mouse in use: a button pressed or the wheel turned.
+#[cfg(windows)]
+fn uses_mouse(message: u32) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging as wm;
+    matches!(
+        message,
+        wm::WM_LBUTTONDOWN | wm::WM_RBUTTONDOWN | wm::WM_MBUTTONDOWN | wm::WM_XBUTTONDOWN | wm::WM_MOUSEWHEEL
+    )
 }
 
 #[cfg(windows)]
@@ -3216,6 +3226,10 @@ pub fn handle_window_message(
             return handled;
         }
     }
+    // Before the map's routing: the first press or wheel turn after a controller is the map's too.
+    if !menu_open && uses_mouse(message) {
+        super::note_input(super::LastInput::KeyboardMouse);
+    }
     if on_map && !menu_open {
         let route = map_route(crate::mapmouse::wheel_only(), message);
         let pad_keeps = pad_keeps_mouse(route, owns_capture(target), controls_mode(), super::last_input());
@@ -3236,19 +3250,6 @@ pub fn handle_window_message(
     {
         MAP_RELEASED.store(false, Ordering::Relaxed);
         MENU_CAPTURE.store(MENU_CAP_IDLE, Ordering::Relaxed);
-    }
-
-    if !menu_open
-        && matches!(
-            message,
-            wm::WM_LBUTTONDOWN
-                | wm::WM_RBUTTONDOWN
-                | wm::WM_MBUTTONDOWN
-                | wm::WM_XBUTTONDOWN
-                | wm::WM_MOUSEWHEEL
-        )
-    {
-        super::note_input(super::LastInput::KeyboardMouse);
     }
 
     match message {
@@ -4823,6 +4824,28 @@ mod tests {
         // The mouse used last, or nothing yet: let go, as before.
         assert!(!pad_keeps_mouse(full, true, ControlsMode::Auto, Some(KeyboardMouse)));
         assert!(!pad_keeps_mouse(full, true, ControlsMode::Auto, None));
+    }
+
+    /// The first press or wheel turn after a controller is noted before the map's routing, so the
+    /// map gets that message and not only the next one.
+    #[cfg(windows)]
+    #[test]
+    fn a_press_or_the_wheel_takes_the_open_map_back_from_a_controller() {
+        use super::super::LastInput::{KeyboardMouse, Pad};
+        use windows_sys::Win32::UI::WindowsAndMessaging as wm;
+        let keeps = |message| {
+            let last = if uses_mouse(message) { KeyboardMouse } else { Pad };
+            pad_keeps_mouse(map_route(false, message), true, ControlsMode::Auto, Some(last))
+        };
+        for message in
+            [wm::WM_LBUTTONDOWN, wm::WM_RBUTTONDOWN, wm::WM_MBUTTONDOWN, wm::WM_XBUTTONDOWN, wm::WM_MOUSEWHEEL]
+        {
+            assert!(!keeps(message), "{message:#x}");
+        }
+        // A move alone may be jitter, and a release is not a press: the cursor stays hidden.
+        for message in [wm::WM_MOUSEMOVE, wm::WM_LBUTTONUP, wm::WM_INPUT] {
+            assert!(keeps(message), "{message:#x}");
+        }
     }
 
     /// A mouse at rest that reports zero or occasional jitter counts is not a
