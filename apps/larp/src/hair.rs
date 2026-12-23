@@ -26,8 +26,17 @@ fn matches(base: usize, size: usize, at: usize, bytes: &[u8]) -> bool {
     unsafe { std::slice::from_raw_parts((base + at) as *const u8, bytes.len()) == bytes }
 }
 
+/// Whether the patch is wanted: on as in 0.7.0, unless `LARP_HAIR_TILE_SHADOWS=0`.
+fn asked(value: Option<&str>) -> bool {
+    value.is_none_or(|v| v.trim() != "0")
+}
+
 /// Called once before title entry, with the mapped image.
 pub(crate) fn install(base: usize, size: usize) {
+    if !asked(std::env::var("LARP_HAIR_TILE_SHADOWS").ok().as_deref()) {
+        tracing::info!("title patch: hair tile shadows off (LARP_HAIR_TILE_SHADOWS=0)");
+        return;
+    }
     tracing::info!("title patch: {}", hair_tile_shadows(base, size));
 }
 
@@ -77,6 +86,12 @@ mod tests {
             u32::from_le_bytes(SET_BIT28[4..8].try_into().unwrap()),
             1 << 28
         );
+    }
+
+    #[test]
+    fn the_patch_is_on_unless_turned_off() {
+        assert!(!asked(Some("0")) && !asked(Some(" 0 ")));
+        assert!(asked(None) && asked(Some("")) && asked(Some("1")));
     }
 
     #[test]
