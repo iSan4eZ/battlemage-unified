@@ -2831,9 +2831,11 @@ fn table_forms(intel: bool, wine: bool, mode: Option<&str>) -> u32 {
         return 0;
     }
     match mode.map(str::trim) {
-        Some("0") => 0,
         Some("1") => INTEL_HOST_TABLE_HOIST,
-        _ => INTEL_HOST_TABLE_HOIST | INTEL_HOST_TABLE_LCA,
+        Some("2") => INTEL_HOST_TABLE_HOIST | INTEL_HOST_TABLE_LCA,
+        // Off by default: with both, buildings, people and objects cast no sun shadow on an
+        // Arc B580.
+        _ => 0,
     }
 }
 
@@ -2846,8 +2848,8 @@ fn table_forms_are_native_intel_only() {
     assert_eq!(table_forms(true, false, Some("0")), 0);
     if cfg!(windows) {
         assert_eq!(table_forms(true, false, Some("1")), INTEL_HOST_TABLE_HOIST);
-        assert_eq!(table_forms(true, false, None), INTEL_HOST_TABLE_HOIST | INTEL_HOST_TABLE_LCA);
-        assert_eq!(table_forms(true, false, Some("2")), table_forms(true, false, None));
+        assert_eq!(table_forms(true, false, Some("2")), INTEL_HOST_TABLE_HOIST | INTEL_HOST_TABLE_LCA);
+        assert_eq!(table_forms(true, false, None), 0);
     }
 }
 
