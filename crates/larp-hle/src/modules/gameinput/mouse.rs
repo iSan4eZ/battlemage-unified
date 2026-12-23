@@ -3149,6 +3149,14 @@ fn should_hide_pad_cursor(message: u32, lparam: isize, foreground: bool) -> bool
     message == wm::WM_SETCURSOR && foreground && (lparam as u16) == wm::HTCLIENT as u16
 }
 
+/// Whether the Windows cursor is wanted nowhere over the game: the map is open, or has closed and the
+/// mouse is not taken back yet (`released`), and the map's own cursor follows the mouse
+/// (`own_cursor`). The F10 menu needs the Windows one.
+#[cfg(windows)]
+fn map_hides_cursor(on_map: bool, released: bool, menu_open: bool, own_cursor: bool) -> bool {
+    (on_map || released) && !menu_open && own_cursor
+}
+
 #[cfg(windows)]
 pub fn handle_window_message(
     hwnd: windows_sys::Win32::Foundation::HWND,
@@ -3226,6 +3234,14 @@ pub fn handle_window_message(
             return handled;
         }
     }
+    let hide_cursor =
+        map_hides_cursor(on_map, MAP_RELEASED.load(Ordering::Relaxed), menu_open, crate::mapmouse::own_cursor());
+    if hide_cursor
+        && should_hide_pad_cursor(message, lparam, !hwnd.is_null() && unsafe { wm::GetForegroundWindow() == hwnd })
+    {
+        unsafe { wm::SetCursor(std::ptr::null_mut()) };
+        return true;
+    }
     // Before the map's routing: the first press or wheel turn after a controller is the map's too.
     if !menu_open && uses_mouse(message) {
         super::note_input(super::LastInput::KeyboardMouse);
@@ -3234,6 +3250,10 @@ pub fn handle_window_message(
         let route = map_route(crate::mapmouse::wheel_only(), message);
         let pad_keeps = pad_keeps_mouse(route, owns_capture(target), controls_mode(), super::last_input());
         if route.let_go && owns_capture(target) && !pad_keeps {
+            if hide_cursor {
+                // Letting go shows the cursor again: with no image, until the mouse moves.
+                unsafe { wm::SetCursor(std::ptr::null_mut()) };
+            }
             set_capture(hwnd, false);
             MAP_RELEASED.store(true, Ordering::Relaxed);
         }
@@ -4824,6 +4844,19 @@ mod tests {
         // The mouse used last, or nothing yet: let go, as before.
         assert!(!pad_keeps_mouse(full, true, ControlsMode::Auto, Some(KeyboardMouse)));
         assert!(!pad_keeps_mouse(full, true, ControlsMode::Auto, None));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_map_hides_the_windows_cursor_while_its_own_follows_the_mouse() {
+        assert!(map_hides_cursor(true, false, false, true));
+        assert!(map_hides_cursor(true, true, false, true));
+        // Closed, the mouse not taken back yet.
+        assert!(map_hides_cursor(false, true, false, true));
+        // In play, in the F10 menu, or without the map's own cursor: as before.
+        assert!(!map_hides_cursor(false, false, false, true));
+        assert!(!map_hides_cursor(true, true, true, true));
+        assert!(!map_hides_cursor(true, true, false, false));
     }
 
     /// The first press or wheel turn after a controller is noted before the map's routing, so the

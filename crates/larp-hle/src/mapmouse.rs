@@ -144,6 +144,11 @@ const TOUCHPAD_MAP_PX: f32 = 1280.0;
 pub(crate) fn wheel_only() -> bool {
     *ON && *MODE == MapMouse::Wheel
 }
+
+/// Whether the open map's own cursor follows the mouse, and so stands for the Windows one.
+pub(crate) fn own_cursor() -> bool {
+    *ON && *MODE == MapMouse::Full && HELPERS_OK.load(Ordering::Acquire)
+}
 static WHEEL_INVERT: LazyLock<bool> = LazyLock::new(|| var_is("LARP_MAP_WHEEL_INVERT", "1"));
 static DRAG_INVERT: LazyLock<bool> = LazyLock::new(|| var_is("LARP_MAP_DRAG_INVERT", "1"));
 static DRAG_SENS: LazyLock<f32> = LazyLock::new(|| {
