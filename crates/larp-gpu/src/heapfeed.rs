@@ -280,9 +280,10 @@ fn feed() -> std::sync::MutexGuard<'static, Feed> {
 }
 
 pub(crate) fn trim_uploads(finished: u64, now: u64) {
-    let released = match FEED.try_lock() {
-        Ok(mut feed) => feed.staging.trim(finished, now),
-        Err(_) => return,
+    // The guard goes before the buffers do.
+    let released = {
+        let Ok(mut feed) = FEED.try_lock() else { return };
+        feed.staging.trim(finished, now)
     };
     if !released.is_empty() {
         tracing::debug!(arenas = released.len(), "fed graphics heap: released idle upload arenas");

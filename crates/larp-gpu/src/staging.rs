@@ -38,6 +38,8 @@ const ARENA_PIECE_MOST_SMALL_CARD: u64 = 2 << 20;
 /// Idle retention window for spare upload arenas (60 s default; 2 s on small card over target).
 const IDLE_MS: u64 = 60_000;
 const IDLE_MS_SMALL_OVER: u64 = 2_000;
+/// Idle time after which the current arena goes back too, under memory pressure.
+const CURRENT_IDLE_MS: u64 = 10_000;
 /// Maximum idle spare arenas retained (excluding the `current` arena).
 const MAX_IDLE_ARENAS: usize = 4;
 const MAX_IDLE_ARENAS_SMALL_OVER: usize = 2;
@@ -56,6 +58,29 @@ fn idle_ms(small_card: bool, over_target: bool) -> u64 {
 
 fn max_idle_arenas(small_card: bool, over_target: bool) -> usize {
     if small_card && over_target { MAX_IDLE_ARENAS_SMALL_OVER } else { MAX_IDLE_ARENAS }
+}
+
+/// The current arena, once it was idle for [`CURRENT_IDLE_MS`] with memory low
+/// throughout; no arena is current then.
+fn take_idle_current<T>(
+    slots: &mut [Option<T>],
+    current: &mut Option<usize>,
+    finished: u64,
+    now: u64,
+    low_mem: bool,
+    mut usage_mut: impl FnMut(&mut T) -> &mut Usage,
+) -> Option<T> {
+    let slot = slots.get_mut((*current)?)?;
+    let usage = usage_mut(slot.as_mut()?);
+    if !low_mem {
+        usage.idle_since = None;
+        return None;
+    }
+    if !usage.expired_after(finished, now, CURRENT_IDLE_MS) {
+        return None;
+    }
+    *current = None;
+    slot.take()
 }
 
 fn trim_slots<T>(
@@ -278,16 +303,20 @@ impl Staging {
         }
     }
 
-    /// Takes spare arenas no upload has used for a while. Keep the current
-    /// arena ready for the next cut. The caller drops the returned buffers
-    /// outside its lock.
+    /// Takes spare arenas no upload has used for a while, and the current
+    /// arena after [`CURRENT_IDLE_MS`] under memory pressure (larp-on-arc
+    /// 71ae5134). The caller drops the returned buffers outside its lock.
     pub(crate) fn trim(&mut self, finished: u64, now: u64) -> Vec<ID3D12Resource> {
         let small = crate::cardmem::small_card();
-        let over = small && crate::cardmem::over_target();
+        let over_target = crate::cardmem::over_target();
+        let over = small && over_target;
         let limit_ms = idle_ms(small, over);
         let max_idle = max_idle_arenas(small, over);
-        trim_slots(&mut self.arenas, self.current, finished, now, limit_ms, max_idle, |a| &mut a.usage)
+        let low_mem = over_target || crate::host::ram_idle_ms(crate::host::available_physical_ram()) <= 5_000;
+        let idle_current = take_idle_current(&mut self.arenas, &mut self.current, finished, now, low_mem, |a| &mut a.usage);
+        idle_current
             .into_iter()
+            .chain(trim_slots(&mut self.arenas, self.current, finished, now, limit_ms, max_idle, |a| &mut a.usage))
             .map(|a| a.buffer)
             .collect()
     }
@@ -336,8 +365,15 @@ fn allocate_staging<T>(
 
 impl Want {
     /// Makes it on the host, with no lock of the user's held (the host's
-    /// call may wait). `None` if the host made no upload buffer.
+    /// call may wait). Falls back to a buffer of the piece's own size if a full
+    /// arena cannot be made. `None` if the host made no upload buffer.
     pub(crate) fn make(self) -> Option<Made> {
+        let dedicated = Want { own: true, ..self };
+        let own = self.own;
+        self.allocate().or_else(|| (!own).then(|| dedicated.allocate()).flatten())
+    }
+
+    fn allocate(self) -> Option<Made> {
         let host = host()?;
         let (arena_len, _) = arena_sizes(crate::cardmem::small_card());
         let bytes = if self.own { self.len } else { arena_len };
@@ -380,6 +416,29 @@ mod tests {
         assert!(!usage.expired(14, idle_since));
         assert!(!usage.expired(14, idle_since + IDLE_MS - 1));
         assert!(usage.expired(14, idle_since + IDLE_MS));
+    }
+
+    #[test]
+    fn the_current_arena_goes_back_only_when_idle_under_memory_pressure() {
+        let slot = |waiting| vec![Some(Usage { waiting, sent_in: 1, idle_since: None })];
+        let (mut slots, mut current) = (slot(0), Some(0));
+        assert!(take_idle_current(&mut slots, &mut current, 1, 0, true, |u| u).is_none());
+        assert!(take_idle_current(&mut slots, &mut current, 1, CURRENT_IDLE_MS - 1, true, |u| u).is_none());
+        // Pressure that ends starts the wait over.
+        assert!(take_idle_current(&mut slots, &mut current, 1, CURRENT_IDLE_MS, false, |u| u).is_none());
+        assert!(take_idle_current(&mut slots, &mut current, 1, CURRENT_IDLE_MS, true, |u| u).is_none());
+        assert_eq!(current, Some(0));
+        assert!(take_idle_current(&mut slots, &mut current, 1, 2 * CURRENT_IDLE_MS, true, |u| u).is_some());
+        assert_eq!(current, None);
+        // A piece not yet taken, or a submission still running, keeps it.
+        let (mut slots, mut current) = (slot(1), Some(0));
+        for now in [0, 10 * CURRENT_IDLE_MS] {
+            assert!(take_idle_current(&mut slots, &mut current, 1, now, true, |u| u).is_none());
+        }
+        let (mut slots, mut current) = (slot(0), Some(0));
+        for now in [0, 10 * CURRENT_IDLE_MS] {
+            assert!(take_idle_current(&mut slots, &mut current, 0, now, true, |u| u).is_none());
+        }
     }
 
     #[test]
