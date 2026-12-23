@@ -92,6 +92,7 @@ export default function PlayPage() {
   const [playMenuOpen, setPlayMenuOpen] = useState(false);
   const [savingSkipIntro, setSavingSkipIntro] = useState(false);
   const [savingLiteRt, setSavingLiteRt] = useState(false);
+  const [savingCardCompact, setSavingCardCompact] = useState(false);
   const [savingDispatchOverlap, setSavingDispatchOverlap] = useState(false);
   const [savingConsole, setSavingConsole] = useState(false);
   const [clearingBudgetOverrides, setClearingBudgetOverrides] = useState(false);
@@ -191,6 +192,26 @@ export default function PlayPage() {
       ctx.notify(errText(e));
     } finally {
       setSavingLiteRt(false);
+    }
+  };
+  const cardCompact = Boolean(ctx.state?.launch?.cardCompact);
+  const toggleCardCompact = async () => {
+    if (savingCardCompact) return;
+    const base = ctx.state?.launch ?? {
+      skipToIis: false,
+      consoleOverride: null,
+      streamBudgetOverride: null,
+      cardBudgetOverride: null,
+    };
+    setSavingCardCompact(true);
+    try {
+      await ipc.saveLaunchPrefs({ ...base, cardCompact: !cardCompact });
+      await ctx.refreshBootstrap();
+      ctx.notify(`Card Compact: ${cardCompact ? "Off" : "On"}`);
+    } catch (e) {
+      ctx.notify(errText(e));
+    } finally {
+      setSavingCardCompact(false);
     }
   };
   const toggleSkipIntro = async () => {
@@ -858,6 +879,38 @@ export default function PlayPage() {
                         }}
                       >
                         {liteRtEnabled ? (liteRtAuto ? "AUTO · ON" : "ON") : "OFF"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={cardCompact}
+                      disabled={savingCardCompact}
+                      title="Card Compact (LARP_CARD_COMPACT=1): 32 MiB buffer heaps instead of 128 MiB, so less video memory stays trapped in half-empty heaps. For 10-12 GB cards. No shader rebuild."
+                      className="text-left px-3 py-2 rounded-md text-[12.5px] hover:bg-[var(--bg-hover)] cursor-pointer disabled:opacity-60 flex items-center justify-between gap-2"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void toggleCardCompact();
+                      }}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={cardCompact}
+                          readOnly
+                          tabIndex={-1}
+                          className="pointer-events-none"
+                        />
+                        <span className="truncate">Card Compact (Save VRAM)</span>
+                      </span>
+                      <span
+                        className="mono-sm text-[10px] font-semibold px-1.5 py-0.5 rounded flex-none"
+                        style={{
+                          background: cardCompact ? "var(--accent-soft)" : "var(--bg-high)",
+                          color: cardCompact ? "var(--accent-2)" : "var(--text-faint)",
+                        }}
+                      >
+                        {cardCompact ? "ON" : "OFF"}
                       </span>
                     </button>
                     {isIntelGpu && (

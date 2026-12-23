@@ -438,6 +438,9 @@ impl GameRunner {
         if let Some((key, val)) = dispatch_overlap_env(&launch_prefs, overlap_hw) {
             cmd.env(key, val);
         }
+        if let Some((key, val)) = card_compact_env(&launch_prefs) {
+            cmd.env(key, val);
+        }
         match mode {
             LaunchMode::Normal => {}
             LaunchMode::CardTimes => {
@@ -2152,6 +2155,18 @@ mod tests {
     }
 
     #[test]
+    fn card_compact_is_off_unless_asked_and_survives_the_state_file() {
+        use crate::state::LaunchPrefs;
+        assert_eq!(card_compact_env(&LaunchPrefs::default()), None);
+        let on: LaunchPrefs = serde_json::from_str(r#"{"cardCompact":true}"#).unwrap();
+        assert_eq!(card_compact_env(&on), Some(("LARP_CARD_COMPACT", "1")));
+        assert!(serde_json::to_string(&on).unwrap().contains(r#""cardCompact":true"#));
+        // A state file of an earlier launcher has no such key.
+        let old: LaunchPrefs = serde_json::from_str(r#"{"skipToIis":true}"#).unwrap();
+        assert!(!old.card_compact);
+    }
+
+    #[test]
     fn dispatch_overlap_env_gates_to_intel_and_never_guesses_without_hw() {
         use crate::doctor::{GpuVendor, HardwareInfo};
         use crate::state::LaunchPrefs;
@@ -2225,6 +2240,12 @@ pub fn rt_env_for_launch(
         hw.is_uma,
     )
     .then_some(("LARP_RT", "gi"))
+}
+
+/// `LARP_CARD_COMPACT=1` when "Card Compact" is on, else `None` (the build's default, off).
+/// Runtime-only (`Cache: NONE`), so a warm needs no copy of it.
+pub fn card_compact_env(launch_prefs: &crate::state::LaunchPrefs) -> Option<(&'static str, &'static str)> {
+    launch_prefs.card_compact.then_some(("LARP_CARD_COMPACT", "1"))
 }
 
 /// Returns the `LARP_DISPATCH_OVERLAP` env var pair for a launch:

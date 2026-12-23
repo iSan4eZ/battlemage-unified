@@ -106,6 +106,9 @@ pub struct LaunchPrefs {
     pub lite_rt: Option<bool>,
     #[serde(default)]
     pub dispatch_overlap: Option<String>,
+    /// "Card Compact" (LARP_CARD_COMPACT=1): smaller placed-buffer heaps. Off unless asked for.
+    #[serde(default)]
+    pub card_compact: bool,
 }
 
 /// Normalizes a user-supplied `dispatch_overlap` preference into `"off"`, `"skinning"`, or `"all"`.
@@ -483,6 +486,7 @@ mod tests {
             card_budget_override: Some(4096),
             lite_rt: None,
             dispatch_overlap: None,
+            card_compact: false,
         };
 
         assert!(!prefs.clear_overrides_for_keys(&["resolution", "upscaler"]));
@@ -510,6 +514,7 @@ mod tests {
             card_budget_override: Some(8192),
             lite_rt: None,
             dispatch_overlap: None,
+            card_compact: false,
         };
         assert!(budgets.clear_budget_overrides());
         assert_eq!(budgets.stream_budget_override, None);

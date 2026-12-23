@@ -269,6 +269,7 @@ export interface LaunchPrefs {
   cardBudgetOverride: number | null;
   liteRt?: boolean | null;
   dispatchOverlap?: "off" | "skinning" | "all" | null;
+  cardCompact?: boolean;
 }
 
 export interface SessionTelemetry {
