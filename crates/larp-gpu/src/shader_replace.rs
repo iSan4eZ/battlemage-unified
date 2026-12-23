@@ -1421,6 +1421,21 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
             return None;
         }
     };
+    // A replacement may read the view shifts and strides where the translation did not
+    // (larp-on-arc fe06c59d).
+    for slot in [SLOT_SHIFTS, SLOT_STRIDES] {
+        if !with.root_srvs.contains(&slot)
+            && file.bindings.iter().any(|b| {
+                b.kind == 4
+                    && !b.structure
+                    && b.space == ROOT_CBV_SPACE
+                    && b.lower <= u32::from(slot)
+                    && u32::from(slot) <= b.upper
+            })
+        {
+            with.root_srvs.push(slot);
+        }
+    }
     let undeclared = file.bindings.iter().find_map(|b| {
         let unbounded = b.upper < b.lower || b.upper - b.lower >= 256;
         (unbounded || (b.lower..=b.upper).any(|r| !declared(&with, b, r))).then_some(b)

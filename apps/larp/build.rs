@@ -140,6 +140,8 @@ fn native_matmul(path: &Path) -> bool {
                 | "0709e8356abd9082.compute.hlsl"
                 | "f8425d3c03df62a0.compute.hlsl"
                 | "7de0f9db96ddd295.compute.hlsl"
+                // (the larp-on-arc 3ddcfc87 version packs with float16_t)
+                | "2561af9577c47289.compute.hlsl"
         )
     )
 }
