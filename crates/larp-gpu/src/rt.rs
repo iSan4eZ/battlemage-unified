@@ -2562,6 +2562,31 @@ pub(crate) fn built(list: usize, count: u32, descs: *const u8) {
                 None if job.flags & 0x20 != 0 => (job.info.ResultDataMaxSizeInBytes, "an update with no structure, a full build"),
                 None => (job.info.ResultDataMaxSizeInBytes, "a build"),
             };
+            // An update that must be a full build here, and is larger than the range of a compacted
+            // structure: built in a slab, as a prebuilt structure is, not taken out of the scene
+            // (the updates after it have no structure then, and are refused too).
+            if job.flags & 0x20 != 0
+                && standing.is_none()
+                && !job.top
+                && range_at(dest).is_some_and(|(_, range, _)| range != 0 && need > range)
+            {
+                let why = {
+                    let m = map_read();
+                    let s = m.as_ref().and_then(|m| m.get(&dest));
+                    why_not_updated(
+                        s.map(|s| ((s.top, s.updatable, s.build_flags, s.geom_sig), s.gpu == dest, true)),
+                        job.top,
+                        job.flags,
+                        geom_sig,
+                    )
+                };
+                // (one that stands in a slab already is updated there: nothing new to say)
+                if why != IN_SLAB {
+                    note_built_in_slab(dest, need, why);
+                }
+                jobs.push(job);
+                continue;
+            }
             let Some((block, span)) = placed(dest, need, what) else { continue };
             let Some(scratch) = title_scratch(dest, scratches[i as usize], &scratches) else { continue };
             job.block = Some(block);
@@ -3867,6 +3892,32 @@ fn record_jobs(ready: &Ready, l: &HostList, mut jobs: Vec<Job>, rehydrate: bool)
             {
                 C[C_UPDATE_WITHOUT].fetch_add(1, Ordering::Relaxed);
                 flags &= !0x20;
+                // The full build it is now needs more than an update's range and scratch: in a slab,
+                // with the layer's scratch, where the title's are too small (as in [`built`]).
+                if !job.top && job.block.is_some() {
+                    let full = job.info.ResultDataMaxSizeInBytes;
+                    let room = job.span.as_ref().map(|s| s.1).or(mapped.as_ref().map(|s| s.size)).unwrap_or(0);
+                    if full > room {
+                        let why = why_not_updated(
+                            mapped.as_ref().map(|s| {
+                                (
+                                    (s.top, s.updatable, s.build_flags, s.geom_sig),
+                                    s.gpu == job.dest,
+                                    s.recorded.visible_to(l.id()),
+                                )
+                            }),
+                            job.top,
+                            job.flags,
+                            geom_sig,
+                        );
+                        note_built_in_slab(job.dest, full, why);
+                        job.block = None;
+                        job.span = None;
+                    }
+                    if job.scratch.is_some_and(|(_, range)| job.info.ScratchDataSizeInBytes > range) {
+                        job.scratch = None;
+                    }
+                }
             }
             // SAFETY: a live buffer.
             let instance_descs = instances.map_or(0, |t| unsafe { t.0.GetGPUVirtualAddress() });
@@ -4513,6 +4564,51 @@ fn batch_needs_barrier(
 #[inline]
 fn update_compatible(existing: (bool, bool, u32, u64), top: bool, flags: u32, geom_sig: u64) -> bool {
     existing.0 == top && existing.1 && existing.2 == (flags & !0x20) && existing.3 == geom_sig
+}
+
+/// [`why_not_updated`] of a structure built in a slab before.
+const IN_SLAB: &str = "the structure is in a slab";
+
+/// Why an update is made a full build ([`can_perform_update`]), for the log: `existing`, the
+/// structure at its destination: (level, updatable, build flags, signature), whether it stands at
+/// the destination itself, whether the list may see it.
+#[allow(clippy::type_complexity)]
+fn why_not_updated(
+    existing: Option<((bool, bool, u32, u64), bool, bool)>,
+    top: bool,
+    flags: u32,
+    geom_sig: u64,
+) -> &'static str {
+    let Some((s, at_dest, visible)) = existing else { return "no structure there" };
+    if s.0 != top || !s.1 {
+        "the structure there takes no updates"
+    } else if s.2 != flags & !0x20 {
+        "other build flags"
+    } else if s.3 != geom_sig {
+        "another geometry layout"
+    } else if !visible {
+        "recorded on another list, not submitted yet"
+    } else if !at_dest {
+        IN_SLAB
+    } else {
+        "none found"
+    }
+}
+
+/// Counts and says an update built in full in a slab, its range being too small: the first 8, then
+/// at each power of two.
+fn note_built_in_slab(dest: u64, size: u64, why: &'static str) {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let n = COUNT.fetch_add(1, Ordering::Relaxed) + 1;
+    if n <= 8 || n.is_power_of_two() {
+        tracing::info!(
+            n,
+            at = format_args!("{dest:#x}"),
+            size,
+            why,
+            "host ray tracing: an update made a full build, larger than its range, goes in a slab"
+        );
+    }
 }
 
 /// The GPU address where a build will write its destination when checking whether an in-place
@@ -6640,6 +6736,23 @@ mod live_parts_tests {
         assert!(!should_log_blas_flag_histogram(4096));
         assert!(should_log_blas_flag_histogram(8192));
         assert!(should_log_blas_flag_histogram(16384));
+    }
+
+    #[test]
+    fn an_update_made_a_full_build_says_why() {
+        use super::{IN_SLAB, why_not_updated};
+        // Built 0x0b (ALLOW_UPDATE | ALLOW_COMPACTION | PREFER_FAST_BUILD), updated with 0x2b.
+        let built = (false, true, 0x0b, 7u64);
+        let why = |s, flags, sig| why_not_updated(s, false, flags, sig);
+        assert_eq!(why(None, 0x2b, 7), "no structure there");
+        assert_eq!(why(Some(((true, true, 0x0b, 7), true, true)), 0x2b, 7), "the structure there takes no updates");
+        assert_eq!(why(Some(((false, false, 0x0a, 7), true, true)), 0x2b, 7), "the structure there takes no updates");
+        assert_eq!(why(Some((built, true, true)), 0x27, 7), "other build flags");
+        assert_eq!(why(Some((built, true, true)), 0x2b, 8), "another geometry layout");
+        assert_eq!(why(Some((built, true, false)), 0x2b, 7), "recorded on another list, not submitted yet");
+        assert_eq!(why(Some((built, false, true)), 0x2b, 7), IN_SLAB);
+        // One that stands in place and is visible is updated, not built again.
+        assert_eq!(why(Some((built, true, true)), 0x2b, 7), "none found");
     }
 
     #[test]
