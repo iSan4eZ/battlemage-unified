@@ -93,6 +93,7 @@ export default function PlayPage() {
   const [savingSkipIntro, setSavingSkipIntro] = useState(false);
   const [savingLiteRt, setSavingLiteRt] = useState(false);
   const [savingCardCompact, setSavingCardCompact] = useState(false);
+  const [savingAliasShare, setSavingAliasShare] = useState(false);
   const [savingDispatchOverlap, setSavingDispatchOverlap] = useState(false);
   const [savingConsole, setSavingConsole] = useState(false);
   const [clearingBudgetOverrides, setClearingBudgetOverrides] = useState(false);
@@ -192,6 +193,27 @@ export default function PlayPage() {
       ctx.notify(errText(e));
     } finally {
       setSavingLiteRt(false);
+    }
+  };
+  const aliasShareAsked = ctx.state?.launch?.aliasShare;
+  const aliasShare = aliasShareAsked === "safe" || aliasShareAsked === "full" ? aliasShareAsked : "off";
+  const setAliasShare = async (next: "off" | "safe" | "full") => {
+    if (savingAliasShare) return;
+    const base = ctx.state?.launch ?? {
+      skipToIis: false,
+      consoleOverride: null,
+      streamBudgetOverride: null,
+      cardBudgetOverride: null,
+    };
+    setSavingAliasShare(true);
+    try {
+      await ipc.saveLaunchPrefs({ ...base, aliasShare: next });
+      await ctx.refreshBootstrap();
+      ctx.notify(`Share Texture Memory: ${next === "safe" ? "Safe" : next === "full" ? "Full" : "Off"}`);
+    } catch (e) {
+      ctx.notify(errText(e));
+    } finally {
+      setSavingAliasShare(false);
     }
   };
   const cardCompact = Boolean(ctx.state?.launch?.cardCompact);
@@ -913,6 +935,61 @@ export default function PlayPage() {
                         {cardCompact ? "ON" : "OFF"}
                       </span>
                     </button>
+                    <div
+                      className="px-3 py-2 rounded-md flex flex-col gap-1.5"
+                      style={{ borderTop: "var(--border-width) solid var(--border-subtle)" }}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[12.5px]">
+                        <span className="truncate font-medium">Share Texture Memory</span>
+                        <span
+                          className="mono-sm text-[10px] font-semibold px-1.5 py-0.5 rounded flex-none"
+                          style={{
+                            background: aliasShare !== "off" ? "var(--accent-soft)" : "var(--bg-high)",
+                            color: aliasShare !== "off" ? "var(--accent-2)" : "var(--text-faint)",
+                          }}
+                        >
+                          {aliasShare.toUpperCase()}
+                        </span>
+                      </div>
+                      <p className="text-[11px] leading-snug text-[var(--text-muted)]">
+                        Experimental. Textures the game never uses at the same time share video memory, as on the console. Switch to Off if anything flickers or the game crashes. Full also shares render targets and 3D textures and may lower FPS on Intel.
+                      </p>
+                      <div
+                        role="group"
+                        aria-label="Share Texture Memory"
+                        className="grid grid-cols-3 gap-1 p-0.5 rounded-md"
+                        style={{ background: "var(--bg-high)" }}
+                      >
+                        {(
+                          [
+                            { id: "off", label: "Off" },
+                            { id: "safe", label: "Safe" },
+                            { id: "full", label: "Full (Risky)" },
+                          ] as const
+                        ).map((opt) => {
+                          const active = aliasShare === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              aria-pressed={active}
+                              disabled={savingAliasShare}
+                              className="px-2 py-1 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer disabled:opacity-60 transition-colors duration-100"
+                              style={{
+                                background: active ? "var(--accent-soft)" : "transparent",
+                                color: active ? "var(--accent-2)" : "var(--text-muted)",
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void setAliasShare(opt.id);
+                              }}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                     {isIntelGpu && (
                       <div
                         className="px-3 py-2 rounded-md flex flex-col gap-1.5"

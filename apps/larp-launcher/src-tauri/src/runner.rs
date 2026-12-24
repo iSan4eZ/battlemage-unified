@@ -441,6 +441,9 @@ impl GameRunner {
         if let Some((key, val)) = card_compact_env(&launch_prefs) {
             cmd.env(key, val);
         }
+        if let Some((key, val)) = alias_share_env(&launch_prefs) {
+            cmd.env(key, val);
+        }
         match mode {
             LaunchMode::Normal => {}
             LaunchMode::CardTimes => {
@@ -2155,6 +2158,20 @@ mod tests {
     }
 
     #[test]
+    fn alias_share_is_off_unless_asked_and_survives_the_state_file() {
+        use crate::state::LaunchPrefs;
+        let of = |json: &str| serde_json::from_str::<LaunchPrefs>(json).unwrap();
+        assert_eq!(alias_share_env(&LaunchPrefs::default()), None);
+        assert_eq!(alias_share_env(&of(r#"{"aliasShare":"safe"}"#)), Some(("LARP_ALIAS_SHARE", "uav")));
+        assert_eq!(alias_share_env(&of(r#"{"aliasShare":"full"}"#)), Some(("LARP_ALIAS_SHARE", "1")));
+        for off in [r#"{"aliasShare":"off"}"#, r#"{"aliasShare":"bogus"}"#, r#"{"aliasShare":null}"#, r#"{"cardCompact":true}"#] {
+            assert_eq!(alias_share_env(&of(off)), None, "{off}");
+        }
+        let kept = serde_json::to_string(&of(r#"{"aliasShare":"safe"}"#)).unwrap();
+        assert!(kept.contains(r#""aliasShare":"safe""#));
+    }
+
+    #[test]
     fn card_compact_is_off_unless_asked_and_survives_the_state_file() {
         use crate::state::LaunchPrefs;
         assert_eq!(card_compact_env(&LaunchPrefs::default()), None);
@@ -2240,6 +2257,17 @@ pub fn rt_env_for_launch(
         hw.is_uma,
     )
     .then_some(("LARP_RT", "gi"))
+}
+
+/// `LARP_ALIAS_SHARE` for "Share Texture Memory": `uav` for `"safe"` (buffers and 2D textures only
+/// shaders write), `1` for `"full"` (render targets and 3D textures too), else `None`: the build's
+/// default, off on a card with a budget of 10 GB or more. Runtime-only (`Cache: NONE`).
+pub fn alias_share_env(launch_prefs: &crate::state::LaunchPrefs) -> Option<(&'static str, &'static str)> {
+    match launch_prefs.alias_share.as_deref() {
+        Some("safe") => Some(("LARP_ALIAS_SHARE", "uav")),
+        Some("full") => Some(("LARP_ALIAS_SHARE", "1")),
+        _ => None,
+    }
 }
 
 /// `LARP_CARD_COMPACT=1` when "Card Compact" is on, else `None` (the build's default, off).

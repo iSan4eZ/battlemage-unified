@@ -270,6 +270,7 @@ export interface LaunchPrefs {
   liteRt?: boolean | null;
   dispatchOverlap?: "off" | "skinning" | "all" | null;
   cardCompact?: boolean;
+  aliasShare?: "off" | "safe" | "full" | null;
 }
 
 export interface SessionTelemetry {

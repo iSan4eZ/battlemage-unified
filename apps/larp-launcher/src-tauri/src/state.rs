@@ -109,6 +109,10 @@ pub struct LaunchPrefs {
     /// "Card Compact" (LARP_CARD_COMPACT=1): smaller placed-buffer heaps. Off unless asked for.
     #[serde(default)]
     pub card_compact: bool,
+    /// "Share Texture Memory" (LARP_ALIAS_SHARE): `"safe"` or `"full"`; anything else is off,
+    /// which leaves the choice to the build.
+    #[serde(default)]
+    pub alias_share: Option<String>,
 }
 
 /// Normalizes a user-supplied `dispatch_overlap` preference into `"off"`, `"skinning"`, or `"all"`.
@@ -487,6 +491,7 @@ mod tests {
             lite_rt: None,
             dispatch_overlap: None,
             card_compact: false,
+            alias_share: None,
         };
 
         assert!(!prefs.clear_overrides_for_keys(&["resolution", "upscaler"]));
@@ -515,6 +520,7 @@ mod tests {
             lite_rt: None,
             dispatch_overlap: None,
             card_compact: false,
+            alias_share: None,
         };
         assert!(budgets.clear_budget_overrides());
         assert_eq!(budgets.stream_budget_override, None);
