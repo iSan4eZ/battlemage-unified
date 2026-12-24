@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2026-12-24T09:43:54Z",
+  "commit_sha": "b2561268bf4a-experimental12",
+  "route_name": "b580-noon-shadows",
+  "adapter_name": "Intel(R) Arc(TM) B580 Graphics",
+  "driver_version": "32.0.101.9261",
+  "console_profile": "series-s",
+  "shots_enabled": true,
+  "zones": [
+    {
+      "name": "downtown-noon",
+      "samples": 587,
+      "avg_fps": 29.34,
+      "low_1pct_fps": 18.93,
+      "median_ms": 33.822,
+      "p99_ms": 49.060,
+      "min_ms": 20.808,
+      "max_ms": 62.308
+    },
+    {
+      "name": "downtown-afternoon",
+      "samples": 553,
+      "avg_fps": 27.62,
+      "low_1pct_fps": 25.86,
+      "median_ms": 36.190,
+      "p99_ms": 37.471,
+      "min_ms": 34.467,
+      "max_ms": 43.912
+    }
+  ],
+  "total": {
+    "samples": 1140,
+    "avg_fps": 28.48,
+    "low_1pct_fps": 20.68,
+    "median_ms": 35.167,
+    "p99_ms": 42.040,
+    "min_ms": 20.808,
+    "max_ms": 62.308
+  }
+}

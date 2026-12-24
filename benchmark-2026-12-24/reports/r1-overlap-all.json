@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2026-12-24T06:56:13Z",
+  "commit_sha": "b2561268bf4a-experimental11",
+  "route_name": "b580-five-zones",
+  "adapter_name": "Intel(R) Arc(TM) B580 Graphics",
+  "driver_version": "32.0.101.9261",
+  "console_profile": "series-s",
+  "shots_enabled": false,
+  "zones": [
+    {
+      "name": "downtown-day",
+      "samples": 421,
+      "avg_fps": 26.25,
+      "low_1pct_fps": 8.40,
+      "median_ms": 37.846,
+      "p99_ms": 53.688,
+      "min_ms": 16.667,
+      "max_ms": 250.000
+    },
+    {
+      "name": "downtown-night",
+      "samples": 425,
+      "avg_fps": 26.56,
+      "low_1pct_fps": 22.46,
+      "median_ms": 37.585,
+      "p99_ms": 42.689,
+      "min_ms": 32.770,
+      "max_ms": 45.751
+    },
+    {
+      "name": "coast-day",
+      "samples": 452,
+      "avg_fps": 28.22,
+      "low_1pct_fps": 24.74,
+      "median_ms": 35.478,
+      "p99_ms": 39.724,
+      "min_ms": 31.539,
+      "max_ms": 41.740
+    },
+    {
+      "name": "port-road-day",
+      "samples": 455,
+      "avg_fps": 28.38,
+      "low_1pct_fps": 25.02,
+      "median_ms": 35.091,
+      "p99_ms": 39.095,
+      "min_ms": 32.605,
+      "max_ms": 41.503
+    },
+    {
+      "name": "island-road-day",
+      "samples": 548,
+      "avg_fps": 34.20,
+      "low_1pct_fps": 31.85,
+      "median_ms": 29.226,
+      "p99_ms": 31.114,
+      "min_ms": 25.905,
+      "max_ms": 31.620
+    }
+  ],
+  "total": {
+    "samples": 2301,
+    "avg_fps": 28.72,
+    "low_1pct_fps": 16.60,
+    "median_ms": 35.292,
+    "p99_ms": 42.056,
+    "min_ms": 16.667,
+    "max_ms": 250.000
+  }
+}

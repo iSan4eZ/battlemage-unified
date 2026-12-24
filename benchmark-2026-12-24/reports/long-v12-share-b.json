@@ -1,0 +1,421 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2026-12-24T11:02:42Z",
+  "commit_sha": "b2561268bf4a-experimental12",
+  "route_name": "b580-city-loop",
+  "adapter_name": "Intel(R) Arc(TM) B580 Graphics",
+  "driver_version": "32.0.101.9261",
+  "console_profile": "series-s",
+  "shots_enabled": false,
+  "zones": [
+    {
+      "name": "L1-downtown-day",
+      "samples": 990,
+      "avg_fps": 28.27,
+      "low_1pct_fps": 15.48,
+      "median_ms": 35.730,
+      "p99_ms": 52.141,
+      "min_ms": 16.667,
+      "max_ms": 92.705
+    },
+    {
+      "name": "L1-across-day",
+      "samples": 2349,
+      "avg_fps": 33.55,
+      "low_1pct_fps": 22.80,
+      "median_ms": 29.867,
+      "p99_ms": 38.552,
+      "min_ms": 17.239,
+      "max_ms": 62.201
+    },
+    {
+      "name": "L1-coast",
+      "samples": 691,
+      "avg_fps": 27.61,
+      "low_1pct_fps": 21.19,
+      "median_ms": 36.014,
+      "p99_ms": 41.373,
+      "min_ms": 31.667,
+      "max_ms": 61.360
+    },
+    {
+      "name": "L1-back-night",
+      "samples": 1737,
+      "avg_fps": 28.00,
+      "low_1pct_fps": 17.84,
+      "median_ms": 34.912,
+      "p99_ms": 47.842,
+      "min_ms": 23.087,
+      "max_ms": 75.999
+    },
+    {
+      "name": "L2-downtown-day",
+      "samples": 929,
+      "avg_fps": 26.54,
+      "low_1pct_fps": 19.75,
+      "median_ms": 36.881,
+      "p99_ms": 45.834,
+      "min_ms": 30.954,
+      "max_ms": 55.570
+    },
+    {
+      "name": "L2-across-day",
+      "samples": 2358,
+      "avg_fps": 33.68,
+      "low_1pct_fps": 20.65,
+      "median_ms": 29.623,
+      "p99_ms": 38.933,
+      "min_ms": 16.667,
+      "max_ms": 67.280
+    },
+    {
+      "name": "L2-coast",
+      "samples": 692,
+      "avg_fps": 27.67,
+      "low_1pct_fps": 24.10,
+      "median_ms": 35.770,
+      "p99_ms": 40.713,
+      "min_ms": 32.185,
+      "max_ms": 42.832
+    },
+    {
+      "name": "L2-back-night",
+      "samples": 1734,
+      "avg_fps": 27.95,
+      "low_1pct_fps": 16.90,
+      "median_ms": 34.828,
+      "p99_ms": 53.177,
+      "min_ms": 22.704,
+      "max_ms": 81.378
+    },
+    {
+      "name": "L3-downtown-day",
+      "samples": 917,
+      "avg_fps": 26.19,
+      "low_1pct_fps": 16.34,
+      "median_ms": 37.173,
+      "p99_ms": 49.665,
+      "min_ms": 32.338,
+      "max_ms": 88.387
+    },
+    {
+      "name": "L3-across-day",
+      "samples": 2350,
+      "avg_fps": 33.57,
+      "low_1pct_fps": 22.66,
+      "median_ms": 29.892,
+      "p99_ms": 36.771,
+      "min_ms": 19.998,
+      "max_ms": 68.416
+    },
+    {
+      "name": "L3-coast",
+      "samples": 683,
+      "avg_fps": 27.30,
+      "low_1pct_fps": 23.90,
+      "median_ms": 36.528,
+      "p99_ms": 41.235,
+      "min_ms": 32.344,
+      "max_ms": 43.498
+    },
+    {
+      "name": "L3-back-night",
+      "samples": 1708,
+      "avg_fps": 27.53,
+      "low_1pct_fps": 16.64,
+      "median_ms": 35.430,
+      "p99_ms": 52.995,
+      "min_ms": 23.740,
+      "max_ms": 77.046
+    },
+    {
+      "name": "L4-downtown-day",
+      "samples": 881,
+      "avg_fps": 25.15,
+      "low_1pct_fps": 10.26,
+      "median_ms": 38.521,
+      "p99_ms": 57.728,
+      "min_ms": 28.651,
+      "max_ms": 250.000
+    },
+    {
+      "name": "L4-across-day",
+      "samples": 2370,
+      "avg_fps": 33.85,
+      "low_1pct_fps": 24.99,
+      "median_ms": 29.667,
+      "p99_ms": 35.852,
+      "min_ms": 19.894,
+      "max_ms": 48.056
+    },
+    {
+      "name": "L4-coast",
+      "samples": 698,
+      "avg_fps": 27.89,
+      "low_1pct_fps": 24.24,
+      "median_ms": 35.642,
+      "p99_ms": 40.809,
+      "min_ms": 29.949,
+      "max_ms": 41.995
+    },
+    {
+      "name": "L4-back-night",
+      "samples": 1719,
+      "avg_fps": 27.72,
+      "low_1pct_fps": 17.37,
+      "median_ms": 35.254,
+      "p99_ms": 49.957,
+      "min_ms": 25.287,
+      "max_ms": 79.429
+    },
+    {
+      "name": "L5-downtown-day",
+      "samples": 890,
+      "avg_fps": 25.42,
+      "low_1pct_fps": 10.46,
+      "median_ms": 38.132,
+      "p99_ms": 55.832,
+      "min_ms": 22.574,
+      "max_ms": 250.000
+    },
+    {
+      "name": "L5-across-day",
+      "samples": 2318,
+      "avg_fps": 33.11,
+      "low_1pct_fps": 19.41,
+      "median_ms": 30.285,
+      "p99_ms": 40.572,
+      "min_ms": 17.830,
+      "max_ms": 79.924
+    },
+    {
+      "name": "L5-coast",
+      "samples": 692,
+      "avg_fps": 27.64,
+      "low_1pct_fps": 24.01,
+      "median_ms": 36.286,
+      "p99_ms": 41.312,
+      "min_ms": 30.856,
+      "max_ms": 42.643
+    },
+    {
+      "name": "L5-back-night",
+      "samples": 1724,
+      "avg_fps": 27.79,
+      "low_1pct_fps": 17.09,
+      "median_ms": 35.018,
+      "p99_ms": 51.929,
+      "min_ms": 23.946,
+      "max_ms": 71.536
+    },
+    {
+      "name": "L6-downtown-day",
+      "samples": 891,
+      "avg_fps": 25.45,
+      "low_1pct_fps": 13.88,
+      "median_ms": 38.256,
+      "p99_ms": 53.341,
+      "min_ms": 26.313,
+      "max_ms": 110.371
+    },
+    {
+      "name": "L6-across-day",
+      "samples": 2359,
+      "avg_fps": 33.69,
+      "low_1pct_fps": 25.05,
+      "median_ms": 29.690,
+      "p99_ms": 36.455,
+      "min_ms": 20.627,
+      "max_ms": 58.800
+    },
+    {
+      "name": "L6-coast",
+      "samples": 690,
+      "avg_fps": 27.57,
+      "low_1pct_fps": 24.32,
+      "median_ms": 36.379,
+      "p99_ms": 40.691,
+      "min_ms": 30.924,
+      "max_ms": 42.764
+    },
+    {
+      "name": "L6-back-night",
+      "samples": 1728,
+      "avg_fps": 27.86,
+      "low_1pct_fps": 15.89,
+      "median_ms": 34.825,
+      "p99_ms": 55.088,
+      "min_ms": 23.965,
+      "max_ms": 78.165
+    },
+    {
+      "name": "L7-downtown-day",
+      "samples": 907,
+      "avg_fps": 25.89,
+      "low_1pct_fps": 15.55,
+      "median_ms": 37.469,
+      "p99_ms": 52.324,
+      "min_ms": 32.915,
+      "max_ms": 82.053
+    },
+    {
+      "name": "L7-across-day",
+      "samples": 2353,
+      "avg_fps": 33.61,
+      "low_1pct_fps": 24.06,
+      "median_ms": 29.958,
+      "p99_ms": 35.688,
+      "min_ms": 20.305,
+      "max_ms": 62.171
+    },
+    {
+      "name": "L7-coast",
+      "samples": 689,
+      "avg_fps": 27.55,
+      "low_1pct_fps": 21.98,
+      "median_ms": 36.058,
+      "p99_ms": 41.537,
+      "min_ms": 31.653,
+      "max_ms": 65.566
+    },
+    {
+      "name": "L7-back-night",
+      "samples": 1729,
+      "avg_fps": 27.88,
+      "low_1pct_fps": 17.15,
+      "median_ms": 35.030,
+      "p99_ms": 51.560,
+      "min_ms": 23.929,
+      "max_ms": 84.695
+    },
+    {
+      "name": "L8-downtown-day",
+      "samples": 920,
+      "avg_fps": 26.28,
+      "low_1pct_fps": 16.46,
+      "median_ms": 37.042,
+      "p99_ms": 50.827,
+      "min_ms": 31.651,
+      "max_ms": 79.778
+    },
+    {
+      "name": "L8-across-day",
+      "samples": 2369,
+      "avg_fps": 33.84,
+      "low_1pct_fps": 22.66,
+      "median_ms": 29.576,
+      "p99_ms": 36.347,
+      "min_ms": 17.472,
+      "max_ms": 76.343
+    },
+    {
+      "name": "L8-coast",
+      "samples": 695,
+      "avg_fps": 27.77,
+      "low_1pct_fps": 24.05,
+      "median_ms": 35.898,
+      "p99_ms": 40.847,
+      "min_ms": 29.138,
+      "max_ms": 42.687
+    },
+    {
+      "name": "L8-back-night",
+      "samples": 1727,
+      "avg_fps": 27.84,
+      "low_1pct_fps": 17.39,
+      "median_ms": 35.046,
+      "p99_ms": 50.025,
+      "min_ms": 23.664,
+      "max_ms": 74.045
+    },
+    {
+      "name": "L9-downtown-day",
+      "samples": 888,
+      "avg_fps": 25.36,
+      "low_1pct_fps": 9.76,
+      "median_ms": 38.484,
+      "p99_ms": 54.995,
+      "min_ms": 22.997,
+      "max_ms": 241.835
+    },
+    {
+      "name": "L9-across-day",
+      "samples": 2367,
+      "avg_fps": 33.81,
+      "low_1pct_fps": 22.69,
+      "median_ms": 29.653,
+      "p99_ms": 35.657,
+      "min_ms": 19.263,
+      "max_ms": 71.780
+    },
+    {
+      "name": "L9-coast",
+      "samples": 699,
+      "avg_fps": 27.94,
+      "low_1pct_fps": 24.18,
+      "median_ms": 35.688,
+      "p99_ms": 40.691,
+      "min_ms": 31.043,
+      "max_ms": 42.505
+    },
+    {
+      "name": "L9-back-night",
+      "samples": 1729,
+      "avg_fps": 27.89,
+      "low_1pct_fps": 16.54,
+      "median_ms": 34.928,
+      "p99_ms": 51.506,
+      "min_ms": 21.455,
+      "max_ms": 90.011
+    },
+    {
+      "name": "L10-downtown-day",
+      "samples": 903,
+      "avg_fps": 25.79,
+      "low_1pct_fps": 12.67,
+      "median_ms": 37.891,
+      "p99_ms": 51.734,
+      "min_ms": 29.028,
+      "max_ms": 215.909
+    },
+    {
+      "name": "L10-across-day",
+      "samples": 2367,
+      "avg_fps": 33.80,
+      "low_1pct_fps": 22.14,
+      "median_ms": 29.626,
+      "p99_ms": 37.930,
+      "min_ms": 17.372,
+      "max_ms": 73.708
+    },
+    {
+      "name": "L10-coast",
+      "samples": 696,
+      "avg_fps": 27.80,
+      "low_1pct_fps": 24.23,
+      "median_ms": 35.692,
+      "p99_ms": 40.632,
+      "min_ms": 31.607,
+      "max_ms": 42.864
+    },
+    {
+      "name": "L10-back-night",
+      "samples": 1725,
+      "avg_fps": 27.82,
+      "low_1pct_fps": 16.26,
+      "median_ms": 35.046,
+      "p99_ms": 52.428,
+      "min_ms": 22.324,
+      "max_ms": 79.032
+    }
+  ],
+  "total": {
+    "samples": 56861,
+    "avg_fps": 29.60,
+    "low_1pct_fps": 17.40,
+    "median_ms": 33.573,
+    "p99_ms": 46.551,
+    "min_ms": 16.667,
+    "max_ms": 250.000
+  }
+}

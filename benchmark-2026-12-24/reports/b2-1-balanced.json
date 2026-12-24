@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2026-12-24T08:59:10Z",
+  "commit_sha": "b2561268bf4a-experimental12",
+  "route_name": "b580-mix",
+  "adapter_name": "Intel(R) Arc(TM) B580 Graphics",
+  "driver_version": "32.0.101.9261",
+  "console_profile": "series-s",
+  "shots_enabled": false,
+  "zones": [
+    {
+      "name": "downtown-day",
+      "samples": 418,
+      "avg_fps": 26.10,
+      "low_1pct_fps": 8.85,
+      "median_ms": 38.093,
+      "p99_ms": 51.987,
+      "min_ms": 16.667,
+      "max_ms": 250.000
+    },
+    {
+      "name": "downtown-night",
+      "samples": 417,
+      "avg_fps": 26.05,
+      "low_1pct_fps": 23.62,
+      "median_ms": 38.301,
+      "p99_ms": 41.507,
+      "min_ms": 31.642,
+      "max_ms": 43.402
+    },
+    {
+      "name": "port-road-day",
+      "samples": 415,
+      "avg_fps": 25.90,
+      "low_1pct_fps": 23.89,
+      "median_ms": 38.604,
+      "p99_ms": 41.383,
+      "min_ms": 36.026,
+      "max_ms": 42.990
+    },
+    {
+      "name": "city-drive",
+      "samples": 501,
+      "avg_fps": 25.04,
+      "low_1pct_fps": 16.33,
+      "median_ms": 39.455,
+      "p99_ms": 55.167,
+      "min_ms": 27.651,
+      "max_ms": 73.804
+    },
+    {
+      "name": "fast-line",
+      "samples": 1313,
+      "avg_fps": 29.17,
+      "low_1pct_fps": 17.89,
+      "median_ms": 33.638,
+      "p99_ms": 42.171,
+      "min_ms": 21.191,
+      "max_ms": 72.118
+    },
+    {
+      "name": "coast-drive",
+      "samples": 550,
+      "avg_fps": 27.46,
+      "low_1pct_fps": 24.67,
+      "median_ms": 36.243,
+      "p99_ms": 40.214,
+      "min_ms": 32.381,
+      "max_ms": 40.960
+    }
+  ],
+  "total": {
+    "samples": 3614,
+    "avg_fps": 27.15,
+    "low_1pct_fps": 15.95,
+    "median_ms": 37.186,
+    "p99_ms": 44.844,
+    "min_ms": 16.667,
+    "max_ms": 250.000
+  }
+}
