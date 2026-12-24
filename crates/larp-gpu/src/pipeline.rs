@@ -636,7 +636,7 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<ForBind<'a>> {
     make::for_bind(p.quad.get_or_init(|| make::shared(make::Pending::quad_of(&p.host))))
 }
 
-pub(crate) use make::trim_second;
+pub(crate) use make::{kept_counts, trim_second};
 
 /// Host pipelines queued and not made yet.
 pub(crate) fn making() -> u64 {

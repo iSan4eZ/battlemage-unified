@@ -14039,6 +14039,7 @@ impl Host {
     /// Sends closed lists in execution scopes, without a signal between cuts.
     fn execute_scoped(&self, queue: usize, lists: &[Option<ID3D12CommandList>], scopes: &scopes::Scopes, base: usize) {
         scopes.execute(lists, base, |call| {
+            let _probe = crate::drivermem::probe(crate::drivermem::Call::Submit);
             // SAFETY: closed lists and our queue.
             unsafe { self.queues[queue].ExecuteCommandLists(call) };
         });
@@ -23382,6 +23383,7 @@ impl Host {
     /// (`crate::hostmem`).
     #[track_caller]
     pub(crate) fn uav_buffer(&self, pool: Pool, size: u64) -> Option<ID3D12Resource> {
+        let _probe = crate::drivermem::probe(crate::drivermem::Call::Committed);
         crate::made::at("card buffer", size);
         MADE[4].fetch_add(1, Ordering::Relaxed);
         MADE[5].fetch_add(size, Ordering::Relaxed);
@@ -23450,6 +23452,11 @@ impl Host {
             ..Default::default()
         };
         let mut buffer: Option<ID3D12Resource> = None;
+        let _probe = if placement.is_none() {
+            crate::drivermem::probe(crate::drivermem::Call::Committed)
+        } else {
+            None
+        };
         // SAFETY: a plain buffer, with a live heap for a placed allocation.
         let made = unsafe {
             if let Some((heap, offset)) = placement {
@@ -23496,6 +23503,7 @@ impl Host {
     /// The heap is counted in `pool` (`crate::hostmem`).
     #[track_caller]
     pub(crate) fn uav_buffer_in_heap(&self, pool: Pool, size: u64, lead: u64) -> Option<(ID3D12Resource, ID3D12Heap)> {
+        let _probe = crate::drivermem::probe(crate::drivermem::Call::Heap);
         crate::made::at("card buffer", size);
         MADE[4].fetch_add(1, Ordering::Relaxed);
         MADE[5].fetch_add(size, Ordering::Relaxed);
@@ -23531,6 +23539,7 @@ impl Host {
     /// [`Host::owned_title_buffer`]).
     #[track_caller]
     pub(crate) fn buffer_heap(&self, pool: Pool, bytes: u64) -> Option<ID3D12Heap> {
+        let _probe = crate::drivermem::probe(crate::drivermem::Call::Heap);
         crate::made::at("card heap", bytes);
         MADE[4].fetch_add(1, Ordering::Relaxed);
         MADE[5].fetch_add(bytes, Ordering::Relaxed);

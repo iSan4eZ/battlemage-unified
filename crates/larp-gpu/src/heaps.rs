@@ -471,6 +471,7 @@ fn take(device: &ID3D12Device, kind: Kind, len: u64) -> Option<(ID3D12Heap, usiz
         Flags: D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS,
     };
     let mut heap: Option<ID3D12Heap> = None;
+    let _probe = crate::drivermem::probe(crate::drivermem::Call::Heap);
     // SAFETY: plain creation (`POOLS` is unlocked while `GROWTH[kind]` is held).
     let made = unsafe { device.CreateHeap(&desc, &mut heap) };
     let Some(heap) = made.as_ref().ok().and(heap) else {

@@ -31,6 +31,7 @@ mod heaps;
 mod sparse;
 pub mod cardmem;
 mod hostmem;
+mod drivermem;
 mod poolheap;
 mod ownedslab;
 mod copyheaps;

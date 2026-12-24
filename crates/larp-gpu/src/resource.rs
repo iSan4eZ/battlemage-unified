@@ -2951,6 +2951,7 @@ fn host_texture(
         };
         made.map(|()| texture)
     };
+    let _probe = crate::drivermem::probe(crate::drivermem::Call::Committed);
     let mut made = match emulated {
         Some(t) => {
             casts.clear();

@@ -1243,6 +1243,13 @@ static KEPT_FOR_DRAWS: AtomicU64 = AtomicU64::new(0);
 static KEPT_COMPUTE: AtomicU64 = AtomicU64::new(0);
 static RELEASED: AtomicU64 = AtomicU64::new(0);
 
+/// Pipelines kept so far (graphics, compute) and graphics ones given back
+/// unused, for `crate::drivermem`'s line.
+pub(crate) fn kept_counts() -> (u64, u64, u64) {
+    let read = |n: &AtomicU64| n.load(Ordering::Relaxed);
+    (read(&KEPT_FOR_DRAWS), read(&KEPT_COMPUTE), read(&RELEASED))
+}
+
 /// Signalled whenever a worker has made a pipeline.
 static DONE: (Mutex<()>, Condvar) = (Mutex::new(()), Condvar::new());
 

@@ -255,6 +255,7 @@ fn idle_cap() -> usize {
 }
 
 fn reset_allocator(pooled: &Pooled) {
+    let _probe = crate::drivermem::probe(crate::drivermem::Call::AllocatorReset);
     // SAFETY: every list recorded from it since its reset gave its lease
     // back: none is recording, and none the card may still run.
     if let Err(e) = unsafe { pooled.allocator.Reset() } {
@@ -460,6 +461,7 @@ fn take(kind: usize, taken: bool) -> windows::core::Result<Arc<Pooled>> {
                 },
                 0,
             );
+            let _probe = crate::drivermem::probe(crate::drivermem::Call::Allocator);
             // SAFETY: plain object creation.
             let allocator: ID3D12CommandAllocator = unsafe { host.device.CreateCommandAllocator(KINDS[kind]) }?;
             COUNTS[ALIVE].fetch_add(1, Relaxed);
@@ -484,12 +486,17 @@ pub(crate) fn open(kind: usize, list: &ID3D12GraphicsCommandList) -> windows::co
 pub(crate) fn create(kind: usize, device: &ID3D12Device) -> windows::core::Result<(Lease, ID3D12GraphicsCommandList)> {
     // SAFETY: plain object creation, on an allocator of its type no other
     // list is recording on.
-    open_with(kind, |allocator| unsafe { device.CreateCommandList(0, KINDS[kind], allocator, None) })
+    open_with(kind, |allocator| {
+        let _probe = crate::drivermem::probe(crate::drivermem::Call::List);
+        // SAFETY: as above.
+        unsafe { device.CreateCommandList(0, KINDS[kind], allocator, None) }
+    })
 }
 
 /// A new list of `kind`, closed, on no allocator ([`open`] opens it).
 pub(crate) fn closed_list(kind: usize, device: &ID3D12Device) -> windows::core::Result<ID3D12GraphicsCommandList> {
     use windows::core::Interface;
+    let _probe = crate::drivermem::probe(crate::drivermem::Call::List);
     // SAFETY: plain object creation.
     unsafe { device.cast::<ID3D12Device4>()?.CreateCommandList1(0, KINDS[kind], D3D12_COMMAND_LIST_FLAG_NONE) }
 }
@@ -498,6 +505,7 @@ pub(crate) fn closed_list(kind: usize, device: &ID3D12Device) -> windows::core::
 /// ([`open`] opens it).
 pub(crate) fn closed_list7(kind: usize, device: &ID3D12Device) -> windows::core::Result<ID3D12GraphicsCommandList7> {
     use windows::core::Interface;
+    let _probe = crate::drivermem::probe(crate::drivermem::Call::List);
     // SAFETY: plain object creation.
     unsafe { device.cast::<ID3D12Device4>()?.CreateCommandList1(0, KINDS[kind], D3D12_COMMAND_LIST_FLAG_NONE) }
 }

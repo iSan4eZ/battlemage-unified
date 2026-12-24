@@ -371,7 +371,7 @@ fn flag_on(value: Option<&std::ffi::OsStr>) -> bool {
         })
 }
 
-fn enabled() -> bool {
+pub(crate) fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| flag_on(std::env::var_os("LARP_SESSION_WATCH").as_deref()))
 }
@@ -445,6 +445,7 @@ pub(crate) fn second(secs: f64, fps: f64, gpu_ms: f64, draws: f64) {
     if !enabled() {
         return;
     }
+    crate::drivermem::second(secs);
     static WATCH: Mutex<Option<Watch>> = Mutex::new(None);
     let lines = {
         let mut w = WATCH

@@ -165,6 +165,9 @@ static BYTES: [[AtomicU64; 2]; N] = [const { [const { AtomicU64::new(0) }; 2] };
 /// `crate::heaps`' heaps by place, and the bytes of their pieces taken.
 static HEAPS: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 static IN_HEAPS: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+/// Counted objects alive by pool, on the card (committed resources and heaps
+/// used whole; pieces are not objects of the driver's).
+static OBJECTS: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
 /// Objects that took no private data, so are not counted (said once).
 static UNTAGGED: AtomicU64 = AtomicU64::new(0);
 
@@ -237,6 +240,9 @@ fn tag(object: &ID3D12Object, pool: Pool, place: Place, bytes: u64) {
     let unknown = unsafe { IUnknown::from_raw(tag.cast()) };
     // Counted first: the host may release the tag at once on a refusal.
     add(pool, place, bytes);
+    if place == Place::Card {
+        OBJECTS[pool as usize].fetch_add(1, Ordering::Relaxed);
+    }
     // SAFETY: a plain call on a live object; the host takes a reference of
     // its own and releases it when it destroys the object.
     if let Err(e) = unsafe { object.SetPrivateDataInterface(&KEY, &unknown) } {
@@ -300,9 +306,22 @@ impl Tag {
             // SAFETY: the last reference: made by `Box::into_raw` in `tag`.
             let tag = unsafe { Box::from_raw(this.cast::<Tag>()) };
             sub(tag.pool as usize, tag.place as usize, tag.bytes);
+            if tag.place == Place::Card {
+                OBJECTS[tag.pool as usize].fetch_sub(1, Ordering::Relaxed);
+            }
         }
         left
     }
+}
+
+/// The pools with counted objects on the card and how many each has: the
+/// driver rounds each object up by itself, which the pools' bytes do not show.
+pub(crate) fn objects() -> Vec<(&'static str, u64)> {
+    POOLS
+        .iter()
+        .map(|&p| (p.name(), OBJECTS[p as usize].load(Ordering::Relaxed)))
+        .filter(|&(_, n)| n > 0)
+        .collect()
 }
 
 /// The account as it stands.
