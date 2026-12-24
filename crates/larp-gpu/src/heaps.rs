@@ -112,8 +112,12 @@ fn piece_cap_for(compact: bool, small_card: bool, kind: Kind) -> u64 {
     MOST.min(heap_size_for(compact, small_card, kind))
 }
 
-fn tiles_kind_for(kind: Kind, pool: crate::hostmem::Pool, len: u64) -> Kind {
-    if kind == Kind::Card && pool == crate::hostmem::Pool::RayTracing && len <= FIXED_TILE_HEAP {
+/// Under `compact` streamed geometry's chunks go to the small heaps too: they stay for minutes,
+/// and one of them in a general heap keeps the whole heap once the frame's scratch in it is gone.
+fn tiles_kind_for(kind: Kind, pool: crate::hostmem::Pool, len: u64, compact: bool) -> Kind {
+    use crate::hostmem::Pool;
+    let long_lived = pool == Pool::RayTracing || (compact && pool == Pool::Geometry);
+    if kind == Kind::Card && long_lived && len <= FIXED_TILE_HEAP {
         Kind::CardTilesFixed
     } else {
         kind
@@ -145,6 +149,18 @@ fn heap_size(kind: Kind) -> u64 {
 
 fn spare_heaps() -> usize {
     spare_heaps_for(card_compact())
+}
+
+/// The empty general card heaps kept in compact mode: one while the card's use is past the
+/// layer's target, where the others are memory something else needs.
+fn compact_card_spare(base_spare: usize, compact: bool, over_target: bool) -> usize {
+    if compact && over_target { base_spare.min(DEFAULT_SPARE) } else { base_spare }
+}
+
+/// Whether the card had no room under the target at the last look: an atomic, so it may be
+/// asked under any lock.
+fn no_room() -> bool {
+    crate::cardmem::room().1 == Some(0)
 }
 
 fn should_release_empty(other_empty_count: usize, spare: usize) -> bool {
@@ -557,6 +573,7 @@ fn put_back(kind: usize, heap: usize, at: u64, len: u64) {
                     k,
                 )
             }
+            Some(Kind::Card) => compact_card_spare(base_spare, card_compact(), no_room()),
             _ => base_spare,
         };
         let other_empty = pool
@@ -580,6 +597,54 @@ fn put_back(kind: usize, heap: usize, at: u64, len: u64) {
         COUNT[3].fetch_add(1, Ordering::Relaxed);
         drop(h);
     }
+}
+
+/// Takes the empty heaps of `pool` past `keep` out of it.
+fn take_empty_past<T>(pool: &mut Pool<T>, keep: usize) -> Vec<Heap<T>> {
+    let mut kept = 0;
+    let mut gone = Vec::new();
+    for slot in &mut pool.heaps {
+        if slot.as_ref().is_some_and(Heap::empty) {
+            if kept < keep {
+                kept += 1;
+            } else {
+                gone.extend(slot.take());
+            }
+        }
+    }
+    gone
+}
+
+/// Once a second: in compact mode with no room under the target, the spare card heaps made
+/// while there was room go back but for one ([`compact_card_spare`]); [`put_back`] alone looks
+/// at a heap only as its last piece returns.
+pub(crate) fn trim_second() {
+    if !card_compact() || !no_room() {
+        return;
+    }
+    let gone = take_empty_past(&mut pools()[Kind::Card as usize], DEFAULT_SPARE);
+    // Dropped outside the lock: the host's release of the heaps.
+    for h in gone {
+        crate::hostmem::heap_of_pieces_gone(Kind::Card.place(), h.size);
+        COUNT[3].fetch_add(1, Ordering::Relaxed);
+        drop(h);
+    }
+}
+
+/// The card's heaps for the log: for the general and the small ones, how many there are, how
+/// many of them are empty, and their free bytes.
+pub(crate) fn card_heaps() -> [(&'static str, usize, usize, u64); 2] {
+    let pools = pools();
+    [("general", Kind::Card), ("4 MB", Kind::CardTilesFixed)].map(|(name, kind)| {
+        let heaps = pools[kind as usize].heaps.iter().flatten();
+        let (mut n, mut empty, mut free) = (0, 0, 0);
+        for h in heaps {
+            n += 1;
+            empty += usize::from(h.empty());
+            free += h.free.bytes;
+        }
+        (name, n, empty, free)
+    })
 }
 
 /// Releases every currently empty card heap (outside the pool lock), returning
@@ -784,7 +849,7 @@ impl Drop for Tiles {
 /// of a heap of `kind` for `pool`, with no buffer in it; `None` where it is larger or no heap
 /// has room and none can be made.
 pub(crate) fn tiles(device: &ID3D12Device, kind: Kind, pool: crate::hostmem::Pool, len: u64) -> Option<Tiles> {
-    let kind = tiles_kind_for(kind, pool, len);
+    let kind = tiles_kind_for(kind, pool, len, card_compact());
     let cap = piece_cap_for(card_compact(), crate::cardmem::small_card(), kind);
     if len == 0 || !len.is_multiple_of(STEP) || len > cap {
         return None;
@@ -1061,19 +1126,58 @@ mod tests {
             }
         }
 
-        // Only RayTracing card tiles <= 4 MiB route to CardTilesFixed.
-        assert_eq!(tiles_kind_for(Kind::Card, MemPool::RayTracing, 64 << 10), Kind::CardTilesFixed);
-        assert_eq!(tiles_kind_for(Kind::Card, MemPool::RayTracing, 1 << 20), Kind::CardTilesFixed);
-        assert_eq!(tiles_kind_for(Kind::Card, MemPool::RayTracing, FIXED_TILE_HEAP), Kind::CardTilesFixed);
-        assert_eq!(tiles_kind_for(Kind::Card, MemPool::RayTracing, FIXED_TILE_HEAP + STEP), Kind::Card);
-        assert_eq!(tiles_kind_for(Kind::Card, MemPool::Geometry, 1 << 20), Kind::Card);
-        assert_eq!(tiles_kind_for(Kind::Upload, MemPool::RayTracing, 1 << 20), Kind::Upload);
+        // Only RayTracing card tiles <= 4 MiB route to CardTilesFixed, and in compact mode geometry.
+        assert_eq!(tiles_kind_for(Kind::Card, MemPool::RayTracing, 64 << 10, false), Kind::CardTilesFixed);
+        assert_eq!(tiles_kind_for(Kind::Card, MemPool::RayTracing, 1 << 20, false), Kind::CardTilesFixed);
+        assert_eq!(tiles_kind_for(Kind::Card, MemPool::RayTracing, FIXED_TILE_HEAP, false), Kind::CardTilesFixed);
+        assert_eq!(tiles_kind_for(Kind::Card, MemPool::RayTracing, FIXED_TILE_HEAP + STEP, false), Kind::Card);
+        assert_eq!(tiles_kind_for(Kind::Card, MemPool::Geometry, 1 << 20, false), Kind::Card);
+        assert_eq!(tiles_kind_for(Kind::Upload, MemPool::RayTracing, 1 << 20, false), Kind::Upload);
 
         // Spare cap: 0 on small_card, 1 on large cards (B580), regardless of compact base_spare.
         assert_eq!(spare_for_put_back(1, true, false, false, Kind::CardTilesFixed), 0);
         assert_eq!(spare_for_put_back(3, true, true, true, Kind::CardTilesFixed), 0);
         assert_eq!(spare_for_put_back(1, false, false, false, Kind::CardTilesFixed), 1);
         assert_eq!(spare_for_put_back(3, false, true, true, Kind::CardTilesFixed), 1);
+    }
+
+    #[test]
+    fn compact_mode_keeps_geometry_out_of_the_general_heaps() {
+        use crate::hostmem::Pool as MemPool;
+        // A chunk of `crate::pieces` (4 MiB) fills a small heap: nothing of it stays free.
+        assert_eq!(tiles_kind_for(Kind::Card, MemPool::Geometry, FIXED_TILE_HEAP, true), Kind::CardTilesFixed);
+        assert_eq!(tiles_kind_for(Kind::Card, MemPool::Geometry, FIXED_TILE_HEAP, false), Kind::Card);
+        assert_eq!(tiles_kind_for(Kind::Card, MemPool::Geometry, FIXED_TILE_HEAP + STEP, true), Kind::Card);
+        // Not the card's memory (Alchemist's shared geometry tiles), and not another pool's.
+        assert_eq!(tiles_kind_for(Kind::Shared, MemPool::Geometry, FIXED_TILE_HEAP, true), Kind::Shared);
+        assert_eq!(tiles_kind_for(Kind::Card, MemPool::Bind, 1 << 20, true), Kind::Card);
+        assert_eq!(tiles_kind_for(Kind::Card, MemPool::RayTracing, 1 << 20, true), Kind::CardTilesFixed);
+    }
+
+    #[test]
+    fn spare_card_heaps_go_back_only_in_compact_mode_past_the_target() {
+        assert_eq!(compact_card_spare(COMPACT_SPARE, true, true), 1);
+        assert_eq!(compact_card_spare(COMPACT_SPARE, true, false), COMPACT_SPARE);
+        assert_eq!(compact_card_spare(DEFAULT_SPARE, false, true), DEFAULT_SPARE);
+        assert_eq!(compact_card_spare(DEFAULT_SPARE, false, false), DEFAULT_SPARE);
+
+        let heap = |id: u8, taken: bool| {
+            let mut free = Free::first_taken(COMPACT_HEAP, STEP);
+            if !taken {
+                free.give_back(0, STEP);
+            }
+            Some(Heap { heap: id, size: COMPACT_HEAP, free })
+        };
+        let mut pool: Pool<u8> = Pool {
+            heaps: vec![heap(0, false), heap(1, true), None, heap(3, false), heap(4, false)],
+            creation: HeapCreation::Ready(0),
+        };
+        let gone: Vec<u8> = take_empty_past(&mut pool, 1).into_iter().map(|h| h.heap).collect();
+        assert_eq!(gone, [3, 4]);
+        // The spare, the heap in use and every number stay where pieces name them.
+        let left: Vec<Option<u8>> = pool.heaps.iter().map(|h| h.as_ref().map(|h| h.heap)).collect();
+        assert_eq!(left, [Some(0), Some(1), None, None, None]);
+        assert!(take_empty_past(&mut pool, 1).is_empty());
     }
 
     #[test]

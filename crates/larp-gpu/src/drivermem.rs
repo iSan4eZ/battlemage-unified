@@ -211,16 +211,21 @@ pub(crate) fn second(secs: f64) {
         .into_iter()
         .map(|(name, n)| format!("{name} {n}"))
         .collect();
+    let heaps: Vec<String> = crate::heaps::card_heaps()
+        .into_iter()
+        .map(|(name, n, empty, free)| format!("{name} {n} ({empty} empty, {} MB free)", free >> 20))
+        .collect();
     tracing::info!(
         "driver memory: on the card in no pool {:.0} MB ({:+.1} this minute, {:+.1} since the first line), of the minute's change \
          {:+.1} MB in none of these calls' readings; this minute: {}; pipelines kept: graphics {graphics}, compute {compute}, \
-         given back unused {released}; host objects alive by pool: {}",
+         given back unused {released}; host objects alive by pool: {}; heaps on the card: {}",
         mb(no_pool),
         mb(change),
         mb(no_pool - start),
         mb(change - read),
         calls.join("; "),
         objects.join(", "),
+        heaps.join(", "),
     );
     last.counts = now;
     last.no_pool = Some(no_pool);

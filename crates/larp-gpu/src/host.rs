@@ -1736,6 +1736,7 @@ fn sweep() {
     crate::shadow::trim_uploads(finished, now);
     crate::heapfeed::trim_uploads(finished, now);
     crate::pipeline::trim_second();
+    crate::heaps::trim_second();
     crate::resource::demote_cold_textures();
 }
 
